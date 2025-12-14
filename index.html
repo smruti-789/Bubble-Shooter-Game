@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Bubble Shooter</title>
+</head>
+<body>
+    <div id="game-container">
+        <div id="game-board">
+            <div id="shooter"></div>
+            <div id="next-bubble"></div>
+            <div id="aim-line"></div>
+            <div id="game-info">
+                <div>Score: <span id="score">0</span></div>
+                <div>Level: <span id="level">1</span></div>
+            </div>
+            <div id="combo-display">
+                COMBO <span id="combo-count">0</span>x
+            </div>
+            <div id="level-progress">
+                <div id="progress-bar"></div>
+            </div>
+            <div id="game-over">
+                Game Over!
+                <div id="final-score">Your Score: 0</div>
+                <button id="restart-btn">Play Again</button>
+            </div>
+        </div>
+    </div>
+    <style>
+        :root {
+            --red: #ff5252;
+            --yellow: #ffd740;
+            --green: #69f0ae;
+            --blue: #40c4ff;
+            --purple: #e040eb;
+            --orange: #ff6e40;
+            --pink: #ff4081;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            font-family: 'Arial',sans-serif;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 450px;
+            height: 650px;
+            background-color: rgba(0,0,0,0.7);
+            overflow: hidden;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            border: 3px solid #fff;
+        }
+
+        #game-board {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><circle cx="50" cy="50" r="1" fill="white"/></svg>');
+        }
+
+        #shooter {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            z-index: 10;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.6);
+            transition: transform 0.1s;
+        }
+
+        #shooter::before {
+            content: '';
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 10px;
+            height: 30px;
+            background-color: #fff;
+            border-radius:5px;
+            box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+        }
+
+        .bubble {
+            position: absolute;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow:
+                inset 0 -5px 10px rgba(0, 0, 0, 0.3),
+                inset 0 5px 10px rgba(255, 255, 255, 0.2);
+            transition: transform 0.2s;
+            z-index: 2;
+        }
+
+        .bubble:hover {
+            transform: scale(1.05);
+        }
+
+        .bullet {
+            position: absolute;
+            border-radius: 50%;
+            z-index: 5;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+        }
+
+        #aim-line {
+            position: absolute;
+            height: 3px;
+            background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.8));
+            transform-origin: left center;
+            z-index: 1;
+            display: none;
+            pointer-events:none;
+        }
+
+        #game-info {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            color: white;
+            font-size: 18px;
+            z-index: 20;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            display: flex;
+            gap: 20px;
+        }
+
+        #next-bubble{
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            z-index: 10;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+        }
+
+        #game-over{
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+            color: white;
+            font-size: 36px;
+            text-align: center;
+        }
+
+        #final-score{
+            font-size: 24px;
+            margin: 20px 0;
+            color: #69F0AE;
+        }
+
+        #restart-btn{
+            margin-top: 30px;
+            padding: 12px 25px;
+            background: linear-gradient(to bottom, #4CAF50, #2E7D32);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #1b5e20, 0 5px 15px rgba(0, 0, 0, 0.4);
+            transition: all 0.1s;
+        }
+
+        .power-up {
+            position: absolute;
+            border-radius: 50%;
+            z-index: 4;
+            animation: float 3s infinite ease-in-out;
+            font-size: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.8);
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
+        }
+
+        @keyframes float{
+            0%, 100% { transform: translateY(0);}
+            50% { transform: translateY(-10px);}
+        }
+
+        .explosion {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            z-index: 6;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 70%);
+            animation: explode 0.5s forwards;
+        }
+
+        @keyframes explode{
+            0% { transform: scale(0); opacity: 1; }
+            100% { transform: scale(3); opacity: 0;}
+        }
+
+        #combo-display {
+            position: absolute;
+            top: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #FF4081;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 20;
+        }
+
+        #level-progress{
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.1);
+            z-index: 10;
+        }
+
+        #progress-bar{
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(to right, #69F0AE, #40C4FF);
+            transition: width 0.3s;
+        }
+
+        .combo-text{
+            position: absolute;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 0 8px currentColor;
+            animation: comboFloat 1s forwards;
+            z-index: 7;
+            pointer-events: none;
+        }
+
+        @keyframes comboFloat {
+            0% { transform: translateY(0) scale(1); opacity: 1;}
+            100% { transform: translateY(-40px) scale(1.3); opacity: 0;}
+        }
+    </style>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const gameBoard = document.getElementById('game-board');
+            const shooter = document.getElementById('shooter');
+            const nextBubble = document.getElementById('next-bubble');
+            const aimLine = document.getElementById('aim-line');
+            const scoreDisplay = document.getElementById('score');
+            const levelDisplay = document.getElementById('level');
+            const gameOverScreen = document.getElementById('game-over');
+            const finalScoreDisplay = document.getElementById('final-score');
+            const restartBtn = document.getElementById('restart-btn');
+            const comboDisplay = document.getElementById('combo-display');
+            const comboCount = document.getElementById('combo-count');
+            const progressBar = document.getElementById('progress-bar');
+
+            // Game Constants
+            const BOARD_WIDTH = 450;
+            const BOARD_HEIGHT = 650;
+            const BUBBLE_RADIUS = 18;
+            const BULLET_RADIUS = 15;
+            const BULLET_SPEED = 10;
+            const SHOOTER_Y = BOARD_HEIGHT -70;
+            const INITIAL_ROWS = 6;
+
+            //Bubble colors
+            const BUBBLE_COLORS = [
+                'var(--red)',
+                'var(--yellow)',
+                'var(--green)',
+                'var(--blue)',
+                'var(--purple)',
+                'var(--orange)',
+            ];
+
+            //Power-ups
+            //const POWER_UPS = [
+            //    { color: '#FFEB3B', type: 'bomb', symbol: '', chance: 0.05 },
+            //    { color: '#00BCD4', type: 'rainbow', symbol: '', chance: 0.05 },
+            //    { color: '#9C27B0', type: 'multishot', symbol: '', chance: 0.05 },
+            //]
+
+            const POWER_UPS = [
+                { color: '#FFEB3B', type: 'bomb', symbol: '💣', chance: 0.05 },
+                { color: '#00BCD4', type: 'rainbow', symbol: '🌈', chance: 0.05 },
+                { color: '#9C27B0', type: 'multishot', symbol: '🎯', chance: 0.05 },
+            ];
+
+            //Game variables
+            let score = 0;
+            let level = 1;
+            let bubbles = [];
+            let bullets = [];
+            let powerUps = [];
+            let gameRunning = true;
+            let currentColor = getRandomColor();
+            let nextColor = getRandomColor();
+            let lastPopTime = 0;
+            let combo = 0;
+            let comboTimeout = null;
+
+            //Initialize the game
+            function initGame() {
+                score = 0;
+                level = 1;
+                bubbles = [];
+                bullets = [];
+                powerUps = [];
+                gameRunning = true;
+                currentColor = getRandomColor();
+                nextColor = getRandomColor();
+                combo = 0;
+                updateScore();
+                updateLevel();
+                updateCombo();
+                gameOverScreen.style.display = 'none';
+                progressBar.style.width = '0%';
+
+                document.querySelectorAll('.bubble, .bullet, .power-up, .combo-text').forEach(el => el.remove());
+
+                createBubbleGrid();
+                updateColors();
+            }
+
+            //Create initial bubble grid
+            function createBubbleGrid() {
+                const cols = Math.floor(BOARD_WIDTH / (BUBBLE_RADIUS * 2));
+
+                for (let row = 0; row <INITIAL_ROWS + Math.floor(level/2); row++) {
+                    for (let col = 0; col < cols; col++) {
+                        if (Math.random() > 0.6) continue;
+
+                        const x = col * (BUBBLE_RADIUS * 2) + (row % 2 ? BUBBLE_RADIUS : 0);
+                        const y = row * (BUBBLE_RADIUS * 1.8) + 50;
+
+                        if (x + BUBBLE_RADIUS > BOARD_WIDTH) continue;
+
+                        addBubble(x, y, getRandomColor());
+                    }
+                }
+                updateProgressBar();
+            }
+
+            //Add a bubble to the game
+            function addBubble(x, y, color) {
+                const bubble = document.createElement('div');
+                bubble.className = 'bubble';
+                bubble.style.width = `${BUBBLE_RADIUS * 2}px`;
+                bubble.style.height = `${BUBBLE_RADIUS * 2}px`;
+                bubble.style.left = `${x}px`;
+                bubble.style.top = `${y}px`;
+                bubble.style.backgroundColor = color;
+                bubble.style.background = `
+                    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0) 50%),
+                    ${color}
+                `;
+
+                gameBoard.appendChild(bubble);
+
+                bubbles.push({
+                    element: bubble,
+                    x,
+                    y,
+                    color,
+                    radius: BUBBLE_RADIUS
+                });
+            }
+
+            //Update shooter and next bubble colors
+            function updateColors(){
+                shooter.style.backgroundColor = currentColor;
+                shooter.style.background = `
+                radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0) 50%),
+                ${currentColor}
+                `;
+
+                nextBubble.style.backgroundColor = nextColor;
+                nextBubble.style.background = `
+                radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0) 50%),
+                ${nextColor}
+                `;
+                
+            }
+
+            //Get a random bubble color
+            function getRandomColor(){
+                return BUBBLE_COLORS[Math.floor(Math.random() * BUBBLE_COLORS.length)];
+            }
+
+            //Update score display
+            function updateScore(){
+                scoreDisplay.textContent = score;
+            }
+
+            //Update level display
+            function updateLevel(){
+                levelDisplay.textContent = level;
+            }
+
+            //Update combo display
+            function updateCombo(){
+                if (combo > 0) {
+                    comboDisplay.style.opacity = '1';
+                    comboCount.textContent = combo;                    
+                } else {
+                    comboDisplay.style.opacity = '0';
+                }
+            }
+
+            //Update progess bar
+            function updateProgressBar(){
+                const totalBubbles = (INITIAL_ROWS + Math.floor(level/2)) * Math.floor(BOARD_WIDTH / (BUBBLE_RADIUS * 2));
+                const remainingBubbles = bubbles.length;
+                const progress = ((totalBubbles - remainingBubbles) / totalBubbles) * 100;
+                progressBar.style.width = `${progress}%`;
+            }
+
+            //Create combo text effect
+            function createComboText(x, y, text, color) {
+                const comboText = document.createElement('div');
+                comboText.className = 'combo-text';
+                comboText.textContent = text;
+                comboText.style.left = `${x}px`;
+                comboText.style.top = `${y}px`;
+                comboText.style.color = color;
+                gameBoard.appendChild(comboText);
+
+                setTimeout(() => {
+                    comboText.remove();
+                },1000);
+            }
+
+            //Handle mouse movement for aiming
+            gameBoard.addEventListener('mousemove', (e) => {
+                if (!gameRunning) return;
+
+                const rect = gameBoard.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                const shooterX = BOARD_WIDTH / 2;
+
+                const dx = mouseX - shooterX;
+                const dy = mouseY - SHOOTER_Y;
+                const angle = Math.atan2(dy,dx);
+
+                aimLine.style.display = 'block';
+                aimLine.style.left = `${shooterX}px`;
+                aimLine.style.top = `${SHOOTER_Y}px`;
+                aimLine.style.width = `${Math.min(Math.sqrt(dx*dx + dy*dy), 300)}px`;
+                aimLine.style.transform = `rotate(${angle}rad)`;
+
+                shooter.style.transform = `translateX(-50%) rotate(${angle + Math.PI/2}rad)`;
+            });
+
+            gameBoard.addEventListener('mouseleave', () => {
+                aimLine.style.display = 'none';
+                shooter.style.transform = 'translateX(-50%)';
+            });
+
+            //Handle shooting
+            gameBoard.addEventListener('click', (e) => {
+                if (!gameRunning) return;
+
+                const rect = gameBoard.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                const shooterX = BOARD_WIDTH / 2;
+
+                const dx = mouseX - shooterX;
+                const dy = mouseY - SHOOTER_Y;
+                const angle = Math.atan2(dy, dx);
+
+                createBullet(shooterX, SHOOTER_Y, angle, currentColor);
+
+                currentColor = nextColor;
+                nextColor = getRandomColor();
+                updateColors();
+            });
+            // Create a bullet
+            function createBullet(x, y, angle, color, isPowerShot = false) {
+                const bullet = document.createElement('div');
+                bullet.className = 'bullet';
+                bullet.style.width = `${BULLET_RADIUS * 2}px`;
+                bullet.style.height = `${BULLET_RADIUS * 2}px`;
+                bullet.style.left = `${x - BULLET_RADIUS}px`;
+                bullet.style.top = `${y - BULLET_RADIUS}px`;
+                bullet.style.backgroundColor = color;
+                bullet.style.background = `
+                radial-gradient(circle at 30% 30%,rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 50%),
+                ${color}
+                `;
+
+                if (isPowerShot){
+                    bullet.style.boxShadow = '0 0 15px rgba(255, 255, 255, 0.9)';                
+                }
+
+                gameBoard.appendChild(bullet);
+                bullets.push({
+                    element: bullet,
+                    x,
+                    y,
+                    vx: Math.cos(angle) * BULLET_SPEED,
+                    vy: Math.sin(angle) * BULLET_SPEED,
+                    color,
+                    radius: BULLET_RADIUS,
+                    isPowerShot
+                });
+            }      
+            
+            //Create a power-up
+            function createPowerUp(x, y, type = null){
+                if (!type && Math.random() > 0.1) return;
+
+                const powerUpTypes = type ?
+                    POWER_UPS.filter(p => p.type === type):
+                    POWER_UPS.filter(p => Math.random() < p.chance);
+
+                if (powerUpTypes.length === 0) return;
+
+                const powerUp = powerUpTypes[0];
+                const powerUpElement = document.createElement('div');
+                powerUpElement.className = 'power-up';
+                powerUpElement.style.width = `${BUBBLE_RADIUS * 1.5}px`;
+                powerUpElement.style.height = `${BUBBLE_RADIUS * 1.5}px`;
+                powerUpElement.style.left = `${x - BUBBLE_RADIUS * 0.75}px`;
+                powerUpElement.style.top = `${y - BUBBLE_RADIUS * 0.75}px`;
+                powerUpElement.style.backgroundColor = powerUp.color;
+                powerUpElement.textContent = powerUp.symbol;
+
+                gameBoard.appendChild(powerUpElement);
+
+                powerUps.push({
+                    element: powerUpElement,
+                    x,
+                    y,
+                    type: powerUp.type,
+                    radius: BUBBLE_RADIUS * 0.75,
+                    vy: 2
+                });
+            }
+
+            //Create explosion effect
+            function createExplosion(x, y, color = 'white') {
+                const explosion = document.createElement('div');
+                explosion.className = 'explosion';
+                explosion.style.left = `${x - 20}px`;
+                explosion.style.top = `${y - 20}px`;
+                explosion.style.boxShadow = `0 0 15px ${color}`;
+                gameBoard.appendChild(explosion);
+
+                setTimeout(() => {
+                    explosion.remove();
+                }, 500);
+            }
+
+            //Activate power-up
+            function activePowerUp(powerUp) {
+                createExplosion(powerUp.x, powerUp.y, powerUp.color);
+
+                switch (powerUp.type) {
+                    case 'bomb':
+                        createBullet(BOARD_WIDTH/2, SHOOTER_Y, -Math.PI/2, '#FFEB3B', true);
+                        createComboText(BOARD_WIDTH/2, SHOOTER_Y-50, 'BOMB!', '#FFEB3B');
+                        break;
+
+                    case 'rainbow':
+                        createBullet(BOARD_WIDTH/2, SHOOTER_Y, -Math.PI/2, '#00BCD4', true);
+                        createComboText(BOARD_WIDTH/2, SHOOTER_Y-50, 'RAINBOW!', '#00BCD4');
+                        break;
+
+                    case 'multishot':
+                        createBullet(BOARD_WIDTH/2, SHOOTER_Y, -Math.PI/2-0.3, currentColor);
+                        createBullet(BOARD_WIDTH/2, SHOOTER_Y, -Math.PI/2, currentColor);
+                        createBullet(BOARD_WIDTH/2, SHOOTER_Y, -Math.PI/2+0.3, currentColor);
+                        createComboText(BOARD_WIDTH/2, SHOOTER_Y-50, 'MULTISHOT!', '#9C27B0');
+                        break;
+                }
+            }
+
+            //Game loop
+            function gameLoop() {
+                if (!gameRunning) return;
+                //Move bullets
+                for (let i = bullets.length - 1; i >=0; i--) {
+                    const bullet = bullets[i];
+                    bullet.x += bullet.vx;
+                    bullet.y +=bullet.vy;
+
+                    bullet.element.style.left = `${bullet.x - bullet.radius}px`;
+                    bullet.element.style.top = `${bullet.y - bullet.radius}px`;
+                    
+                    if (bullet.x < bullet.radius || bullet.x > BOARD_WIDTH - bullet.radius) {
+                        bullet.vx *= -1;
+                    }
+
+                    if (bullet.y < -bullet.radius) {
+                        bullet.element.remove();
+                        bullets.splice(i, 1);
+                        continue;
+                    }
+
+                    let hitBubble = false;
+                    for (let j = 0; j < bubbles.length; j++) {
+                        const bubble = bubbles[j];
+                        const dx = bubble.x - bullet.x;
+                        const dy = bubble.y - bullet.y;
+                        const distance = Math.sqrt(dx * dx + dy *dy);
+
+                        if (distance < bubble.radius + bullet.radius) {
+                            hitBubble = true;
+
+                            //Handle bomb power-up
+                            if (bullet.isPowerShot && bullet.color === '#FFEB3B') {
+                                createExplosion(bullet.x, bullet.y, '#FFEB3B');
+                                const explosionRadius = BUBBLE_RADIUS * 3;
+                                let bubblesPopped = 0;
+                                for (let k = bubbles.length - 1; k >= 0; k--) {
+                                    const expBubble = bubbles[k];
+                                    const expDx = expBubble.x - bullet.x;
+                                    const expDy = expBubble.y - bullet.y;
+                                    const expDistance = Math.sqrt(expDx * expDx + expDy * expDy);
+
+                                    if (expDistance < explosionRadius) {
+                                        expBubble.element.remove();
+                                        bubbles.splice(k, 1);
+                                        bubblesPopped++;
+                                        createComboText(expBubble.x, expBubble.y, 'BOOM!', '#FFEB3B');
+                                    }
+                                }
+                                score += bubblesPopped * 15;
+                                updateScore();
+                            }
+                            //Handle rainbow power-up
+                            else if (bullet.isPowerShot && bullet.color === '#00BCD4') {
+                                const newColor = getRandomColor();
+                                let bubblesChanged = 0;
+                                for (let k = 0; k < bubbles.length; k++) {
+                                    if (bubbles[k].color === bubble.color) {
+                                        bubbles[k].color = newColor;
+                                        bubbles[k].element.style.backgroundColor = newColor;
+                                        bubbles[k].element.style.background = `
+                                            radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0) 50%),
+                                            ${newColor}
+                                        `;
+                                        bubblesChanged++;
+                                        createComboText(bubbles[k].x, bubbles[k].y, 'COLOR CHANGE!', '#00BCD4');
+                                    }
+                                }
+                                score += bubblesChanged * 5;
+                                updateScore();
+                            }
+
+                            //Normal bubble hit
+                            else {
+                                addBubble(
+                                    Math.max(bullet.radius, Math.min(BOARD_WIDTH - bullet.radius, bullet.x)),
+                                    Math.max(bullet.radius, bullet.y),
+                                    bullet.color
+                                );
+                                checkForMatches(bullet.x, bullet.y, bullet.color);
+                            }
+                            bullet.element.remove();
+                            bullets.splice(i, 1);
+                            break;
+                        }
+                    }
+                    if (hitBubble) continue;
+                    if (bullet.y < bullet.radius) {
+                        addBubble(
+                            Math.max(bullet.radius, Math.min(BOARD_WIDTH - bullet.radius, bullet.x)),
+                            bullet.radius,
+                            bullet.color 
+                        );
+                        checkForMatches(bullet.x, bullet.radius, bullet.color);
+                        bullet.element.remove();
+                        bullets.splice(i, 1);
+                    }
+                }
+
+                // Move power-ups
+                for (let i = powerUps.length - 1; i >=0; i--) {
+                    const powerUp = powerUps[i];
+                    powerUp.y += powerUp.vy;
+                    powerUp.element.style.top = `${powerUp.y - powerUp.radius}px`;
+
+                    const shooterX = BOARD_WIDTH / 2;
+                    const dx = shooterX - powerUp.x;
+                    const dy = SHOOTER_Y - powerUp.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < BUBBLE_RADIUS + powerUp.radius) {
+                        activatePowerUp(powerUp);
+                        powerUp.element.remove();
+                        powerUps.splice(i, 1);
+                        continue;
+                    }
+
+                    if (powerUp.y > BOARD_HEIGHT + powerUp.radius) {
+                        powerUp.element.remove();
+                        powerUps.splice(i, 1);
+                    }
+                }
+
+                //Check for game over
+                for (const bubble of bubbles) {
+                    if (bubble.y > BOARD_HEIGHT - 100) {
+                        gameOver();
+                        break;
+                    }
+                }
+
+                //Check for level-up
+                if (bubbles.length === 0) {
+                    levelUp();
+                }
+
+                //Randomly drop new bubbles
+                if (Math.random() < 0.005 + (level * 0.001)) {
+                    const x = Math.random() * (BOARD_WIDTH - BUBBLE_RADIUS * 2) + BUBBLE_RADIUS;
+                    addBubble(x, BUBBLE_RADIUS, getRandomColor());
+                    updateProgressBar();
+                }
+
+                requestAnimationFrame(gameLoop);
+            }
+
+            // Check for matching bubbles
+            function checkForMatches(x, y, color) {
+                let targetBubble = null;
+                let targetIndex = -1;
+
+                for(let i = 0; i < bubbles.length; i++) {
+                    const bubble = bubbles[i];
+                    const dx = bubble.x - x;
+                    const dy = bubble.y - y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < bubble.radius) {
+                        targetBubble = bubble;
+                        targetIndex = i;
+                        break;
+                    }
+                }
+
+                if (!targetBubble || targetBubble.color !== color) return;
+
+                const connected = [targetBubble];
+                const toCheck = [targetBubble];
+                const checked = new Set();
+                checked.add(targetIndex);
+
+                while (toCheck.length > 0) {
+                    const current = toCheck.pop();
+
+                    for(let i = 0; i < bubbles.length; i++) {
+                        if (checked.has(i)) continue;
+
+                        const neighbor = bubbles[i];
+                        const dx = neighbor.x - current.x;
+                        const dy = neighbor.y - current.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+
+                        if (distance < BUBBLE_RADIUS * 2.1 && neighbor.color === color) {
+                            connected.push(neighbor);
+                            toCheck.push(neighbor);
+                            checked.add(i);
+                        }
+                    }
+                }
+
+                if (connected.length >= 3) {
+                    //Update combo
+                    const now = Date.now();
+                    if (now - lastPopTime < 2000) {
+                        combo++;
+                    } else {
+                        combo = 1;
+                    }
+                    lastPopTime = now;
+
+                    updateCombo();
+
+                    if (comboTimeout) clearTimeout(comboTimeout);
+                    comboTimeout = setTimeout(() => {
+                        combo = 0;
+                        updateCombo();                    
+                    }, 2000);
+
+                    //Calculate score with combo bonus
+                    const comboBonus = Math.floor(combo / 3);
+                    const points = connected.length * 10 * (1 + comboBonus * 0.5);
+                    score += Math.round(points);
+                    updateScore();
+
+                    //Create combo effects
+                    connected.forEach((bubble, i) => {
+                        setTimeout(() => {
+                            createComboText(
+                                bubble.x,
+                                bubble.y,
+                                `${connected.length - i} ${comboBonus > 0 ? 'x' + (1 + comboBonus * 0.5) : ''}`,
+                                bubble.color
+                            );
+                        }, i * 50);
+                    });
+
+                    //Remove bubbles
+                    for (const bubble of connected) {
+                        if (Math.random() < 0.15) {
+                            createPowerUp(bubble.x, bubble.y);
+                        }
+
+                        bubble.element.remove();
+                        const index = bubbles.indexOf(bubble);
+                        if (index !== -1) {
+                            bubbles.splice(index, 1);
+                        }
+                    }
+
+                    updateProgressBar();
+                    checkForFloatingBubbles();
+                }
+            }
+
+            // Check for floating bubbles
+            function checkForFloatingBubbles() {
+                if (bubbles.length === 0) return;
+
+                const connected = new Set();
+                const toCheck = [];
+
+                for (let i = 0; i < bubbles.length; i++) {
+                    if (bubbles[i].y <= BUBBLE_RADIUS * 2) {
+                        connected.add(i);
+                        toCheck.push(bubbles[i]);
+                    }
+                }
+
+                while (toCheck.length > 0) {
+                    const current = toCheck.pop();
+
+                    for (let i = 0; i < bubbles.length; i++) {
+                        if (connected.has(i)) continue;
+
+                        const neighbor = bubbles[i];
+                        const dx = neighbor.x - current.x;
+                        const dy = neighbor.y - current.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+
+                        if (distance < BUBBLE_RADIUS * 2.1) {
+                            connected.add(i);
+                            toCheck.push(neighbor);
+                        }
+                    }
+                }
+
+                let floatingBubbles = 0;
+                for (let i = bubbles.length - 1; i >= 0; i--) {
+                    if (!connected.has(i)) {
+                        floatingBubbles++;
+
+                        bubbles[i].element.style.transition = 'top 0.5s cubic-bezier(0.5, 0, 1, 1)';
+                        bubbles[i].element.style.top = `${BOARD_HEIGHT}px`;
+
+                        setTimeout(() => {
+                            if (bubbles[i] && bubbles[i].element) {
+                                bubbles[i].element.remove();
+                            }
+                        }, 500);
+
+                        bubbles.splice(i,1);
+                    }
+                }
+                if (floatingBubbles > 0) {
+                    const comboBonus = Math.floor(combo / 3);
+                    const points = floatingBubbles * 5 * (1 + comboBonus * 0.5);
+                    score += Math.round(points);
+                    updateScore();
+
+                    createComboText(
+                        BOARD_WIDTH/2,
+                        BOARD_HEIGHT/2,
+                        `FLOATING +${Math.round(points)}`,
+                        '#69F0AE'
+                    );
+                    updateProgressBar();
+                }
+            }
+
+            //Level up
+            function levelUp() {
+                level++;
+                updateLevel();
+                createComboText(
+                    BOARD_WIDTH/2,
+                    BOARD_HEIGHT/2,
+                    `LEVEL ${level}!`,
+                    '#FFD740'
+                );
+
+                setTimeout(() => {
+                    createBubbleGrid();
+                }, 1500);
+            }
+
+            //Game over
+            function gameOver() {
+                gameRunning = false;
+                finalScoreDisplay.textContent = `Your score: ${score}`;
+                gameOverScreen.style.display = 'flex';
+            }
+
+            //Restart game
+            restartBtn.addEventListener('click', initGame);
+
+            // Start the game
+            initGame();
+            gameLoop();
+        });
+    </script>
+</body>
+</html>
